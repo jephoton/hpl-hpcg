@@ -1,0 +1,2 @@
+*.sh text eol=lf
+*.dat text eol=lf

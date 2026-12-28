@@ -1,0 +1,119 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from src.hpl_hpcg.parser import append_verified_run, parse_hpcg_output, parse_hpl_output
+
+SAMPLE_HPL_PASS = """
+================================================================================
+T/V                N    NB     P     Q               Time                 Gflops
+--------------------------------------------------------------------------------
+WR11C2R4       10000   128     2     2               3.42              1.949e+02
+HPL_pdgesv() start time Mon Dec 28 23:59:00 2026
+
+HPL_pdgesv() end time   Mon Dec 28 23:59:03 2026
+
+--------------------------------------------------------------------------------
+||Ax-b||_oo/(eps*(||A||_oo*||x||_oo+||b||_oo)*N)=   3.1415926e-03 ...... PASSED
+================================================================================
+
+Finished      1 tests with the following results:
+              1 tests completed and passed residual checks,
+              0 tests completed and failed residual checks,
+              0 tests skipped because of illegal input values.
+"""
+
+SAMPLE_HPL_FAIL = """
+================================================================================
+T/V                N    NB     P     Q               Time                 Gflops
+--------------------------------------------------------------------------------
+WR11C2R4       10000   128     2     2               3.42              1.949e+02
+--------------------------------------------------------------------------------
+||Ax-b||_oo/(eps*(||A||_oo*||x||_oo+||b||_oo)*N)=   9.9999999e+02 ...... FAILED
+================================================================================
+"""
+
+SAMPLE_HPCG_VALID = """
+HPCG-Benchmark
+version=3.1
+Machine Summary=
+Machine Summary::Distributed Processes=4
+Machine Summary::Threads per processes=4
+Global Problem Dimensions=
+Global Problem Dimensions::Global nx=128
+Global Problem Dimensions::Global ny=128
+Global Problem Dimensions::Global nz=64
+Final Summary=
+Final Summary::HPCG result is VALID with a GFLOP/s rating of=12.4567
+Final Summary::HPCG 2.4 rating for historical reasons is=12.9012
+"""
+
+SAMPLE_HPCG_INVALID = """
+HPCG-Benchmark
+version=3.1
+Machine Summary::Distributed Processes=4
+Machine Summary::Threads per processes=4
+Final Summary::HPCG result is INVALID.
+"""
+
+
+class TestBenchmarkParser(unittest.TestCase):
+    def test_parse_hpl_pass(self) -> None:
+        result = parse_hpl_output(SAMPLE_HPL_PASS)
+        self.assertEqual(result["benchmark"], "hpl")
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["n"], 10000)
+        self.assertEqual(result["nb"], 128)
+        self.assertEqual(result["p"], 2)
+        self.assertEqual(result["q"], 2)
+        self.assertAlmostEqual(result["time_s"], 3.42, places=2)
+        self.assertAlmostEqual(result["gflops"], 194.9, places=1)
+
+    def test_parse_hpl_fail(self) -> None:
+        result = parse_hpl_output(SAMPLE_HPL_FAIL)
+        self.assertEqual(result["benchmark"], "hpl")
+        self.assertFalse(result["valid"])
+        self.assertAlmostEqual(result["gflops"], 194.9, places=1)
+
+    def test_parse_hpl_empty_is_invalid(self) -> None:
+        result = parse_hpl_output("no benchmark output here")
+        self.assertFalse(result["valid"])
+        self.assertIsNone(result["gflops"])
+
+    def test_parse_hpcg_valid(self) -> None:
+        result = parse_hpcg_output(SAMPLE_HPCG_VALID)
+        self.assertEqual(result["benchmark"], "hpcg")
+        self.assertTrue(result["valid"])
+        self.assertAlmostEqual(result["gflops"], 12.4567, places=4)
+        self.assertEqual(result["mpi_ranks"], 4)
+        self.assertEqual(result["omp_threads"], 4)
+        self.assertEqual(result["nx"], 128)
+        self.assertEqual(result["ny"], 128)
+        self.assertEqual(result["nz"], 64)
+
+    def test_parse_hpcg_invalid(self) -> None:
+        result = parse_hpcg_output(SAMPLE_HPCG_INVALID)
+        self.assertEqual(result["benchmark"], "hpcg")
+        self.assertFalse(result["valid"])
+        self.assertIsNone(result["gflops"])
+
+    def test_append_verified_run_only_writes_valid(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            log_path = Path(tmp) / "runs.jsonl"
+            valid_rec = parse_hpl_output(SAMPLE_HPL_PASS)
+            invalid_rec = parse_hpl_output(SAMPLE_HPL_FAIL)
+
+            self.assertTrue(append_verified_run(valid_rec, log_path, label="baseline"))
+            self.assertFalse(append_verified_run(invalid_rec, log_path, label="bad"))
+
+            lines = log_path.read_text(encoding="utf-8").strip().splitlines()
+            self.assertEqual(len(lines), 1)
+            stored = json.loads(lines[0])
+            self.assertEqual(stored["label"], "baseline")
+            self.assertTrue(stored["valid"])
+            self.assertIn("timestamp_utc", stored)
+
+
+if __name__ == "__main__":
+    unittest.main()

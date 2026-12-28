@@ -1,0 +1,145 @@
+"""Parsers and verified JSONL logger for HPL and HPCG benchmark outputs."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+_HPL_ROW_RE = re.compile(
+    r"^\s*(W[A-Z0-9]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9.eE+-]+)\s+([0-9.eE+-]+)\s*$",
+    re.MULTILINE,
+)
+_HPL_RESIDUAL_RE = re.compile(r"\.\.\.\.\.\.\s+(PASSED|FAILED)\b")
+
+_HPCG_VALID_RE = re.compile(
+    r"HPCG result is VALID with a GFLOP/s rating of=([0-9.eE+-]+)"
+)
+_HPCG_INT_FIELDS = {
+    "mpi_ranks": re.compile(r"Machine Summary::Distributed Processes=(\d+)"),
+    "omp_threads": re.compile(r"Machine Summary::Threads per processes=(\d+)"),
+    "nx": re.compile(r"Global Problem Dimensions::Global nx=(\d+)"),
+    "ny": re.compile(r"Global Problem Dimensions::Global ny=(\d+)"),
+    "nz": re.compile(r"Global Problem Dimensions::Global nz=(\d+)"),
+}
+
+
+def parse_hpl_output(text: str) -> dict[str, Any]:
+    """Parse Netlib HPL stdout into a structured record."""
+    row_match = _HPL_ROW_RE.search(text)
+    residual_match = _HPL_RESIDUAL_RE.search(text)
+
+    if not row_match:
+        return {
+            "benchmark": "hpl",
+            "valid": False,
+            "gflops": None,
+            "time_s": None,
+            "n": None,
+            "nb": None,
+            "p": None,
+            "q": None,
+            "variant": None,
+        }
+
+    variant, n_str, nb_str, p_str, q_str, time_str, gflops_str = row_match.groups()
+    passed = residual_match is not None and residual_match.group(1) == "PASSED"
+
+    return {
+        "benchmark": "hpl",
+        "valid": passed,
+        "gflops": float(gflops_str),
+        "time_s": float(time_str),
+        "n": int(n_str),
+        "nb": int(nb_str),
+        "p": int(p_str),
+        "q": int(q_str),
+        "variant": variant,
+    }
+
+
+def parse_hpcg_output(text: str) -> dict[str, Any]:
+    """Parse an HPCG-Benchmark_*.txt summary file into a structured record."""
+    valid_match = _HPCG_VALID_RE.search(text)
+    record: dict[str, Any] = {
+        "benchmark": "hpcg",
+        "valid": valid_match is not None,
+        "gflops": float(valid_match.group(1)) if valid_match else None,
+    }
+
+    for key, pattern in _HPCG_INT_FIELDS.items():
+        match = pattern.search(text)
+        record[key] = int(match.group(1)) if match else None
+
+    return record
+
+
+def append_verified_run(
+    record: dict[str, Any],
+    log_path: Path,
+    *,
+    label: str = "baseline",
+    extra: dict[str, Any] | None = None,
+) -> bool:
+    """Append a verified run record to a JSONL file. Returns False if invalid."""
+    if not record.get("valid"):
+        return False
+
+    entry = {
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "label": label,
+        **record,
+    }
+    if extra:
+        entry.update({k: v for k, v in extra.items() if v is not None})
+
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry, sort_keys=True) + "\n")
+    return True
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Verify HPL or HPCG output and log valid runs to JSONL."
+    )
+    parser.add_argument("--benchmark", choices=("hpl", "hpcg"), required=True)
+    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--log", type=Path, default=Path("results/runs.jsonl"))
+    parser.add_argument("--label", default="baseline")
+    parser.add_argument("--mpi-ranks", type=int, default=None)
+    parser.add_argument("--omp-threads", type=int, default=None)
+    args = parser.parse_args(argv)
+
+    raw_text = args.input.read_text(encoding="utf-8", errors="replace")
+    record = (
+        parse_hpl_output(raw_text)
+        if args.benchmark == "hpl"
+        else parse_hpcg_output(raw_text)
+    )
+
+    extra = {}
+    if args.mpi_ranks is not None and record.get("mpi_ranks") is None:
+        extra["mpi_ranks"] = args.mpi_ranks
+    if args.omp_threads is not None and record.get("omp_threads") is None:
+        extra["omp_threads"] = args.omp_threads
+
+    if not append_verified_run(record, args.log, label=args.label, extra=extra):
+        print(
+            f"[INVALID] {args.benchmark.upper()} run failed verification; not logged.",
+            file=sys.stderr,
+        )
+        return 1
+
+    print(
+        f"[VERIFIED] {args.benchmark.upper()} {record['gflops']:.4f} GFLOP/s -> {args.log}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

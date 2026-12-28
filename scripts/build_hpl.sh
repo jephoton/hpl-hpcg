@@ -58,6 +58,6 @@ ARFLAGS      = r
 RANLIB       = echo
 EOF
 
-make -C "${SRC_DIR}" arch=linux_openblas -j"$(nproc)"
+make -C "${SRC_DIR}" arch=linux_openblas -j1
 cp "${SRC_DIR}/bin/linux_openblas/xhpl" "${BUILD_DIR}/xhpl"
 echo "Built HPL binary: ${BUILD_DIR}/xhpl"

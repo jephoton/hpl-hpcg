@@ -1,0 +1,21 @@
+# Current state
+
+- **Project type:** solo
+- **Scoping level:** `guided`
+- **Active milestone:** M0 — Environment & verified CPU baselines (draft, pending creation on GitHub)
+- **Active issue:** none yet
+- **Active decision records:** none yet (`docs/decisions/`)
+- **Architecture:** [docs/architecture.md](docs/architecture.md)
+
+## Relative milestone roadmap
+
+Breadth-first sampler across the core NTU HPC-AI / Student Cluster Competition pillars:
+
+- **M0 — Environment & verified CPU baselines** (~3 issues): WSL2 CPU/GPU/power-cap spike; reproducible CPU HPL and CPU HPCG baselines; initial single-node tuning pass (`HPL.dat`, BLAS, MPI/OpenMP pinning).
+- **M1 — GPU compute, power-capping & storage I/O** (~2–3 issues): GPU benchmark under artificial wattage caps (`GFLOP/s` vs `GFLOP/s/W`); storage I/O benchmark with FIO.
+- **M2 — Scientific app & AI workload sampler** (~2–3 issues): compile, profile, and tune one real SCC scientific code (e.g. GROMACS or OpenFOAM); connect SCC AI workloads (MLPerf / LLM inference under power cap) to prior InferBench work.
+- **M3 — Cluster operations & synthesis** (~2 issues): single-node Slurm / job-script workflow; synthesis readthrough on multi-node scaling (InfiniBand, UCX, collective ops) and decision on next depth areas.
+
+## Next step
+
+Approve the M0 milestone and initial issues, push `main`, and start the WSL2 environment capability spike.

@@ -1,0 +1,25 @@
+# Third-party benchmark builds and sources
+build/
+vendor/
+*.o
+*.a
+*.so
+xhpl
+xhpcg
+
+# Raw benchmark outputs and scratch data
+runs/
+*.log
+*.out
+HPCG-Benchmark_*.txt
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/

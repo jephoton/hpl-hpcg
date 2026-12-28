@@ -2,8 +2,9 @@
 
 - **Project type:** solo
 - **Scoping level:** `guided`
-- **Active milestone:** M0 — Environment & verified CPU baselines (draft, pending creation on GitHub)
-- **Active issue:** none yet
+- **Active milestone:** [M0 — Environment & verified CPU baselines](https://github.com/jephoton/hpl-hpcg/milestone/1)
+- **Project board:** [hpl-hpcg board](https://github.com/users/jephoton/projects/4)
+- **Active issue:** none in progress yet; [#1](https://github.com/jephoton/hpl-hpcg/issues/1) is `Ready`
 - **Active decision records:** none yet (`docs/decisions/`)
 - **Architecture:** [docs/architecture.md](docs/architecture.md)
 

@@ -1,0 +1,2 @@
+{"benchmark": "hpl", "gflops": 204.31, "label": "baseline", "mpi_ranks": 4, "n": 10000, "nb": 128, "omp_threads": 4, "p": 2, "q": 2, "time_s": 3.26, "timestamp_utc": "2026-12-28T16:53:11+00:00", "valid": true, "variant": "WR11C2R4"}
+{"benchmark": "hpcg", "gflops": 5.44604, "label": "baseline", "mpi_ranks": 4, "nx": 128, "ny": 128, "nz": 64, "omp_threads": 4, "timestamp_utc": "2026-12-28T16:53:31+00:00", "valid": true}

@@ -3,7 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.hpl_hpcg.parser import append_verified_run, parse_hpcg_output, parse_hpl_output
+from src.hpl_hpcg.parser import (
+    append_verified_run,
+    main as parser_main,
+    parse_hpcg_output,
+    parse_hpl_output,
+)
 
 SAMPLE_HPL_PASS = """
 ================================================================================
@@ -113,6 +118,40 @@ class TestBenchmarkParser(unittest.TestCase):
             self.assertEqual(stored["label"], "baseline")
             self.assertTrue(stored["valid"])
             self.assertIn("timestamp_utc", stored)
+
+    def test_cli_records_provenance_fields(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            raw_file = tmp_path / "hpl.out"
+            log_path = tmp_path / "runs.jsonl"
+            raw_file.write_text(SAMPLE_HPL_PASS, encoding="utf-8")
+
+            rc = parser_main(
+                [
+                    "--benchmark",
+                    "hpl",
+                    "--input",
+                    str(raw_file),
+                    "--log",
+                    str(log_path),
+                    "--label",
+                    "tune-1",
+                    "--mpi-ranks",
+                    "4",
+                    "--omp-threads",
+                    "4",
+                    "--git-sha",
+                    "abc1234",
+                    "--blas",
+                    "openblas",
+                    "--binding=--bind-to core",
+                ]
+            )
+            self.assertEqual(rc, 0)
+            stored = json.loads(log_path.read_text(encoding="utf-8").strip())
+            self.assertEqual(stored["git_sha"], "abc1234")
+            self.assertEqual(stored["blas"], "openblas")
+            self.assertEqual(stored["binding"], "--bind-to core")
 
 
 if __name__ == "__main__":

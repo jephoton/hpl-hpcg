@@ -4,7 +4,7 @@
 - **Scoping level:** `guided`
 - **Active milestone:** [M0 — Environment & verified CPU baselines](https://github.com/jephoton/hpl-hpcg/milestone/1)
 - **Project board:** [hpl-hpcg board](https://github.com/users/jephoton/projects/4)
-- **Active issue:** none in progress yet; [#1](https://github.com/jephoton/hpl-hpcg/issues/1) is `Ready`
+- **Active issue:** none in progress; [#3](https://github.com/jephoton/hpl-hpcg/issues/3) (`learning`) is `Ready` ([#1](https://github.com/jephoton/hpl-hpcg/issues/1) and [#2](https://github.com/jephoton/hpl-hpcg/issues/2) done)
 - **Active decision records:** none yet (`docs/decisions/`)
 - **Architecture:** [docs/architecture.md](docs/architecture.md)
 
@@ -19,4 +19,4 @@ Breadth-first sampler across the core NTU HPC-AI / Student Cluster Competition p
 
 ## Next step
 
-Approve the M0 milestone and initial issues, push `main`, and start the WSL2 environment capability spike.
+Start [#3](https://github.com/jephoton/hpl-hpcg/issues/3) (`learning`): user chooses which CPU HPL and HPCG tuning levers to test first against the verified baselines (`204.31 GFLOP/s` HPL, `5.45 GFLOP/s` HPCG).

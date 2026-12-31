@@ -11,6 +11,10 @@ if [[ ! -x "${BIN}" ]]; then
   exit 1
 fi
 
+if [[ -d /usr/lib/wsl/lib ]]; then
+  export LD_LIBRARY_PATH="/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+fi
+
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_DIR="${REPO_ROOT}/runs/gpu-${STAMP}-${LABEL}"
 mkdir -p "${RUN_DIR}"
@@ -19,7 +23,7 @@ POWER_LOG="${RUN_DIR}/power.csv"
 RAW_JSON="${RUN_DIR}/raw.json"
 MERGED_JSON="${RUN_DIR}/merged.json"
 
-POWER_LIMIT_W="$(nvidia-smi -q -d POWER | awk '/Current Power Limit/ {print $5; exit}')"
+POWER_LIMIT_W="$(nvidia-smi -q -d POWER | awk '/Current Power Limit/ && !found {print $5; found=1}')"
 
 nvidia-smi --query-gpu=power.draw --format=csv,noheader,nounits -lms 100 > "${POWER_LOG}" &
 SMI_PID=$!

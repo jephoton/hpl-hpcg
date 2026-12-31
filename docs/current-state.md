@@ -3,9 +3,9 @@
 - **Project type:** solo
 - **Scoping level:** `guided`
 - **Completed milestones:** [M0 — Environment & verified CPU baselines](https://github.com/jephoton/hpl-hpcg/milestone/1) (closed: `#1`, `#2`, `#3`)
-- **Active milestone:** M1 — GPU compute, power-capping & storage I/O (draft, pending approval)
+- **Active milestone:** [M1 — GPU compute, power-capping & storage I/O](https://github.com/jephoton/hpl-hpcg/milestone/2)
 - **Project board:** [hpl-hpcg board](https://github.com/users/jephoton/projects/4)
-- **Active issue:** none in progress
+- **Active issue:** none in progress; [#6](https://github.com/jephoton/hpl-hpcg/issues/6) (`learning`) is `Ready`, [#7](https://github.com/jephoton/hpl-hpcg/issues/7) is `Backlog`
 - **Active decision records:** none yet (`docs/decisions/`)
 - **Architecture:** [docs/architecture.md](docs/architecture.md)
 - **M0 summary:** [docs/m0-cpu-bottlenecks.md](docs/m0-cpu-bottlenecks.md) (HPL `204.31` → `297.63 GFLOP/s`, HPCG `5.45` → `5.87 GFLOP/s`, STREAM `40.97 GB/s`)
@@ -21,4 +21,4 @@ Breadth-first sampler across the core NTU HPC-AI / Student Cluster Competition p
 
 ## Next step
 
-Approve the M1 milestone and its 2 draft issues to start the GPU compute & power-capping experiment.
+Start [#6](https://github.com/jephoton/hpl-hpcg/issues/6) (`learning`): user chooses benchmark stack (CUDA/cuBLAS vs PyTorch), precisions, and GPU power-cap sweep steps.

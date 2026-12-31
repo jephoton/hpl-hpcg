@@ -1,30 +1,27 @@
-# Architecture (Provisional — M0)
+# Architecture
 
 ## Goal and system boundary
 
-This repository is a local, single-node HPC benchmarking lab running inside Linux (WSL2 Ubuntu). It covers building benchmarks from source, running controlled experiments, checking numerical verification (such as HPL/HPCG residual checks), and recording structured run metadata so tuning changes can be compared cleanly.
+This repository is a local, single-node HPC benchmarking lab running inside Linux (WSL2 Ubuntu, 16c/32t x86_64 AVX2+FMA, 62 GiB RAM, 16 GiB NVIDIA GPU). It covers building benchmarks from source, running controlled experiments with explicit CPU/GPU placement, checking numerical verification, and recording provenance-tagged run metrics so tuning changes can be compared cleanly.
 
 Out of scope for the local lab: physical multi-node cluster networking (InfiniBand / multi-node UCX fabric). Multi-node scaling is covered as a synthesis readthrough in M3 unless remote cluster access is added later.
 
-## First-slice flow (M0)
-
-The M0 architecture settles one key design question: **how benchmark builds, run parameters, verification, and result logging stay separated so any tuning experiment is reproducible and comparable**.
+## Implemented components (as of end of M0)
 
 ```mermaid
 flowchart LR
-    cfg["Run Config\n(HPL.dat / hpcg.dat / env)"] --> runner["Benchmark Runner\n(WSL2 Ubuntu)"]
-    bin["Built Binary\n(vendor/build, gitignored)"] --> runner
-    runner --> raw["Raw Output\n(runs/, gitignored)"]
-    raw --> parser["Result Parser &\nVerifier"]
-    parser -->|"Residual PASS + metrics"| log["Structured Run Log\n(results/runs.jsonl)"]
-    parser -->|"Residual FAIL / error"| fail["Flag Invalid Run"]
+    cfg["configs/HPL.dat & hpcg.dat\n(M0-2)"] --> runner["scripts/run_hpl.sh & run_hpcg.sh\nMPI/OMP binding + provenance\n(M0-2, M0-3)"]
+    build["scripts/build_hpl.sh & build_hpcg.sh\n-> build/ binaries (gitignored)\n(M0-2)"] --> runner
+    runner --> raw["runs/ raw logs\n(gitignored)\n(M0-2)"]
+    raw --> parser["src/hpl_hpcg/parser.py\nverify + git_sha/blas/binding\n(M0-2, M0-3)"]
+    parser -->|"PASSED / VALID"| log["results/runs.jsonl\n(M0-2, M0-3)"]
+    parser -->|"FAILED / INVALID"| fail["Non-zero exit\n(unlogged)"]
+    tests["tests/test_parser.py\n7 unit tests\n(M0-2, M0-3)"] -.-> parser
 ```
 
-## Planned components
+## Verified commands
 
-- `scripts/` — build helpers and benchmark runners invoked inside WSL2 Ubuntu.
-- `configs/` — version-controlled benchmark parameter files (`HPL.dat`, `hpcg.dat`, env presets).
-- `results/` — compact, committed JSONL/CSV summaries of verified runs (no raw logs or host-identifying paths).
-- `docs/decisions/` — ADRs for consequential toolchain or methodology choices.
-
-Revisit this document after M0 once the WSL2 capability spike and first baseline runs land.
+- Unit tests: `python -m unittest discover -s tests -v` (Windows or WSL2 `python3`)
+- Build CPU HPL & HPCG (WSL2 Ubuntu): `bash scripts/build_hpl.sh` and `bash scripts/build_hpcg.sh`
+- Run CPU HPL / HPCG (WSL2 Ubuntu): `MPI_RANKS=16 OMP_THREADS=1 MPI_BIND_FLAGS="--map-by core --bind-to core" bash scripts/run_hpl.sh <HPL.dat> <label>`
+- M0 Roofline & tuning writeup: [docs/m0-cpu-bottlenecks.md](m0-cpu-bottlenecks.md)

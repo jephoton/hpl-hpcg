@@ -113,6 +113,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--label", default="baseline")
     parser.add_argument("--mpi-ranks", type=int, default=None)
     parser.add_argument("--omp-threads", type=int, default=None)
+    parser.add_argument("--git-sha", default=None)
+    parser.add_argument("--blas", default=None)
+    parser.add_argument("--binding", default=None)
     args = parser.parse_args(argv)
 
     raw_text = args.input.read_text(encoding="utf-8", errors="replace")
@@ -122,11 +125,17 @@ def main(argv: list[str] | None = None) -> int:
         else parse_hpcg_output(raw_text)
     )
 
-    extra = {}
+    extra: dict[str, Any] = {}
     if args.mpi_ranks is not None and record.get("mpi_ranks") is None:
         extra["mpi_ranks"] = args.mpi_ranks
     if args.omp_threads is not None and record.get("omp_threads") is None:
         extra["omp_threads"] = args.omp_threads
+    if args.git_sha:
+        extra["git_sha"] = args.git_sha
+    if args.blas:
+        extra["blas"] = args.blas
+    if args.binding:
+        extra["binding"] = args.binding
 
     if not append_verified_run(record, args.log, label=args.label, extra=extra):
         print(

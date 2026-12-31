@@ -78,6 +78,35 @@ def parse_hpcg_output(text: str) -> dict[str, Any]:
     return record
 
 
+def parse_gpu_output(text: str) -> dict[str, Any]:
+    """Parse native CUDA/cuBLAS benchmark JSON output into a structured record."""
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return {"benchmark": "gpu", "valid": False}
+
+    valid = bool(data.get("valid"))
+    record: dict[str, Any] = {
+        "benchmark": "gpu",
+        "valid": valid,
+        "vram_bw_gb_s": data.get("vram_bw_gb_s"),
+        "fp64_gflops": data.get("fp64_gflops"),
+        "fp32_gflops": data.get("fp32_gflops"),
+        "fp16_gflops": data.get("fp16_gflops"),
+        "avg_power_w": data.get("avg_power_w"),
+        "power_limit_w": data.get("power_limit_w"),
+    }
+
+    avg_w = record.get("avg_power_w")
+    if valid and isinstance(avg_w, (int, float)) and avg_w > 0:
+        for key in ("fp64", "fp32", "fp16"):
+            gf = record.get(f"{key}_gflops")
+            if isinstance(gf, (int, float)):
+                record[f"{key}_gflops_per_w"] = round(gf / avg_w, 4)
+
+    return record
+
+
 def append_verified_run(
     record: dict[str, Any],
     log_path: Path,
@@ -107,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Verify HPL or HPCG output and log valid runs to JSONL."
     )
-    parser.add_argument("--benchmark", choices=("hpl", "hpcg"), required=True)
+    parser.add_argument("--benchmark", choices=("hpl", "hpcg", "gpu"), required=True)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--log", type=Path, default=Path("results/runs.jsonl"))
     parser.add_argument("--label", default="baseline")
@@ -119,11 +148,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     raw_text = args.input.read_text(encoding="utf-8", errors="replace")
-    record = (
-        parse_hpl_output(raw_text)
-        if args.benchmark == "hpl"
-        else parse_hpcg_output(raw_text)
-    )
+    if args.benchmark == "hpl":
+        record = parse_hpl_output(raw_text)
+    elif args.benchmark == "hpcg":
+        record = parse_hpcg_output(raw_text)
+    else:
+        record = parse_gpu_output(raw_text)
 
     extra: dict[str, Any] = {}
     if args.mpi_ranks is not None and record.get("mpi_ranks") is None:
@@ -144,9 +174,16 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    print(
-        f"[VERIFIED] {args.benchmark.upper()} {record['gflops']:.4f} GFLOP/s -> {args.log}"
-    )
+    if args.benchmark == "gpu":
+        print(
+            f"[VERIFIED] GPU FP64={record.get('fp64_gflops')} FP32={record.get('fp32_gflops')} "
+            f"FP16={record.get('fp16_gflops')} GFLOP/s VRAM={record.get('vram_bw_gb_s')} GB/s "
+            f"({record.get('avg_power_w')} W) -> {args.log}"
+        )
+    else:
+        print(
+            f"[VERIFIED] {args.benchmark.upper()} {record['gflops']:.4f} GFLOP/s -> {args.log}"
+        )
     return 0
 
 

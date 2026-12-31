@@ -34,7 +34,7 @@ fi
   env OMP_NUM_THREADS="${OMP_THREADS}" \
       OPENBLAS_NUM_THREADS="${OMP_THREADS}" \
       ${OMP_BIND_FLAGS} \
-      mpirun --use-hwthread-cpus ${MPI_BIND_FLAGS} -np "${MPI_RANKS}" "${BIN}" | tee "${OUT_FILE}"
+      mpirun ${MPI_BIND_FLAGS} -np "${MPI_RANKS}" "${BIN}" | tee "${OUT_FILE}"
 )
 
 PYTHONPATH="${REPO_ROOT}" python3 -m src.hpl_hpcg.parser \

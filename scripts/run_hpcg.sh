@@ -31,7 +31,7 @@ fi
   # shellcheck disable=SC2086
   env OMP_NUM_THREADS="${OMP_THREADS}" \
       ${OMP_BIND_FLAGS} \
-      mpirun --use-hwthread-cpus ${MPI_BIND_FLAGS} -np "${MPI_RANKS}" "${BIN}"
+      mpirun ${MPI_BIND_FLAGS} -np "${MPI_RANKS}" "${BIN}"
 )
 
 RESULT_TXT="$(ls -t "${RUN_DIR}"/HPCG-Benchmark_*.txt | head -n 1)"

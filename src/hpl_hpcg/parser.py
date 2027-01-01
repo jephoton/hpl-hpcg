@@ -107,6 +107,49 @@ def parse_gpu_output(text: str) -> dict[str, Any]:
     return record
 
 
+def parse_fio_output(text: str) -> dict[str, Any]:
+    """Parse FIO --output-format=json output for a single-job run."""
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return {"benchmark": "fio", "valid": False}
+
+    jobs = data.get("jobs") or []
+    if not jobs:
+        return {"benchmark": "fio", "valid": False}
+
+    job = jobs[0]
+    if job.get("error", 1) != 0:
+        return {"benchmark": "fio", "valid": False, "pattern": job.get("jobname")}
+
+    read_stats = job.get("read") or {}
+    write_stats = job.get("write") or {}
+    read_bw = float(read_stats.get("bw_bytes", 0))
+    write_bw = float(write_stats.get("bw_bytes", 0))
+
+    if read_bw >= write_bw and read_bw > 0:
+        active = read_stats
+        direction = "read"
+    elif write_bw > 0:
+        active = write_stats
+        direction = "write"
+    else:
+        return {"benchmark": "fio", "valid": False, "pattern": job.get("jobname")}
+
+    p95_ns = (active.get("clat_ns") or {}).get("percentile", {}).get("95.000000")
+    lat_p95_ms = round(float(p95_ns) / 1e6, 4) if p95_ns is not None else None
+
+    return {
+        "benchmark": "fio",
+        "valid": True,
+        "pattern": job.get("jobname"),
+        "direction": direction,
+        "bw_mb_s": round(float(active.get("bw_bytes", 0)) / 1e6, 2),
+        "iops": round(float(active.get("iops", 0.0)), 2),
+        "lat_p95_ms": lat_p95_ms,
+    }
+
+
 def append_verified_run(
     record: dict[str, Any],
     log_path: Path,
@@ -136,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Verify HPL or HPCG output and log valid runs to JSONL."
     )
-    parser.add_argument("--benchmark", choices=("hpl", "hpcg", "gpu"), required=True)
+    parser.add_argument("--benchmark", choices=("hpl", "hpcg", "gpu", "fio"), required=True)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--log", type=Path, default=Path("results/runs.jsonl"))
     parser.add_argument("--label", default="baseline")
@@ -152,8 +195,10 @@ def main(argv: list[str] | None = None) -> int:
         record = parse_hpl_output(raw_text)
     elif args.benchmark == "hpcg":
         record = parse_hpcg_output(raw_text)
-    else:
+    elif args.benchmark == "gpu":
         record = parse_gpu_output(raw_text)
+    else:
+        record = parse_fio_output(raw_text)
 
     extra: dict[str, Any] = {}
     if args.mpi_ranks is not None and record.get("mpi_ranks") is None:
@@ -179,6 +224,11 @@ def main(argv: list[str] | None = None) -> int:
             f"[VERIFIED] GPU FP64={record.get('fp64_gflops')} FP32={record.get('fp32_gflops')} "
             f"FP16={record.get('fp16_gflops')} GFLOP/s VRAM={record.get('vram_bw_gb_s')} GB/s "
             f"({record.get('avg_power_w')} W) -> {args.log}"
+        )
+    elif args.benchmark == "fio":
+        print(
+            f"[VERIFIED] FIO {record.get('pattern')} {record.get('bw_mb_s')} MB/s "
+            f"({record.get('iops')} IOPS, p95={record.get('lat_p95_ms')} ms) -> {args.log}"
         )
     else:
         print(

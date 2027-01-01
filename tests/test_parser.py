@@ -6,6 +6,7 @@ from pathlib import Path
 from src.hpl_hpcg.parser import (
     append_verified_run,
     main as parser_main,
+    parse_fio_output,
     parse_gpu_output,
     parse_hpcg_output,
     parse_hpl_output,
@@ -179,6 +180,62 @@ class TestBenchmarkParser(unittest.TestCase):
         sample = json.dumps({"valid": False, "vram_bw_gb_s": 0.0})
         rec = parse_gpu_output(sample)
         self.assertEqual(rec["benchmark"], "gpu")
+        self.assertFalse(rec["valid"])
+
+    def test_parse_fio_read_valid(self) -> None:
+        sample = json.dumps(
+            {
+                "jobs": [
+                    {
+                        "jobname": "seq_read",
+                        "error": 0,
+                        "read": {
+                            "bw_bytes": 2500_000_000,
+                            "iops": 2384.19,
+                            "clat_ns": {"percentile": {"95.000000": 4_200_000}},
+                        },
+                        "write": {"bw_bytes": 0, "iops": 0.0, "clat_ns": {}},
+                    }
+                ]
+            }
+        )
+        rec = parse_fio_output(sample)
+        self.assertEqual(rec["benchmark"], "fio")
+        self.assertTrue(rec["valid"])
+        self.assertEqual(rec["pattern"], "seq_read")
+        self.assertAlmostEqual(rec["bw_mb_s"], 2500.0, places=1)
+        self.assertAlmostEqual(rec["iops"], 2384.19, places=2)
+        self.assertAlmostEqual(rec["lat_p95_ms"], 4.2, places=2)
+
+    def test_parse_fio_write_valid(self) -> None:
+        sample = json.dumps(
+            {
+                "jobs": [
+                    {
+                        "jobname": "rand_write_4k",
+                        "error": 0,
+                        "read": {"bw_bytes": 0, "iops": 0.0, "clat_ns": {}},
+                        "write": {
+                            "bw_bytes": 160_000_000,
+                            "iops": 39062.5,
+                            "clat_ns": {"percentile": {"95.000000": 1_500_000}},
+                        },
+                    }
+                ]
+            }
+        )
+        rec = parse_fio_output(sample)
+        self.assertEqual(rec["benchmark"], "fio")
+        self.assertTrue(rec["valid"])
+        self.assertEqual(rec["pattern"], "rand_write_4k")
+        self.assertAlmostEqual(rec["bw_mb_s"], 160.0, places=1)
+        self.assertAlmostEqual(rec["iops"], 39062.5, places=1)
+        self.assertAlmostEqual(rec["lat_p95_ms"], 1.5, places=2)
+
+    def test_parse_fio_invalid(self) -> None:
+        sample = json.dumps({"jobs": [{"jobname": "bad", "error": 1}]})
+        rec = parse_fio_output(sample)
+        self.assertEqual(rec["benchmark"], "fio")
         self.assertFalse(rec["valid"])
 
 

@@ -6,6 +6,7 @@ from pathlib import Path
 from src.hpl_hpcg.parser import (
     append_verified_run,
     main as parser_main,
+    parse_gpu_output,
     parse_hpcg_output,
     parse_hpl_output,
 )
@@ -152,6 +153,33 @@ class TestBenchmarkParser(unittest.TestCase):
             self.assertEqual(stored["git_sha"], "abc1234")
             self.assertEqual(stored["blas"], "openblas")
             self.assertEqual(stored["binding"], "--bind-to core")
+
+    def test_parse_gpu_valid_with_power(self) -> None:
+        sample = json.dumps(
+            {
+                "valid": True,
+                "vram_bw_gb_s": 420.5,
+                "fp64_gflops": 450.2,
+                "fp32_gflops": 28500.0,
+                "fp16_gflops": 95000.0,
+                "avg_power_w": 78.5,
+                "power_limit_w": 80.0,
+            }
+        )
+        rec = parse_gpu_output(sample)
+        self.assertEqual(rec["benchmark"], "gpu")
+        self.assertTrue(rec["valid"])
+        self.assertAlmostEqual(rec["vram_bw_gb_s"], 420.5, places=1)
+        self.assertAlmostEqual(rec["fp64_gflops"], 450.2, places=1)
+        self.assertAlmostEqual(rec["fp32_gflops_per_w"], 28500.0 / 78.5, places=2)
+        self.assertAlmostEqual(rec["fp16_gflops_per_w"], 95000.0 / 78.5, places=2)
+        self.assertAlmostEqual(rec["fp64_gflops_per_w"], 450.2 / 78.5, places=2)
+
+    def test_parse_gpu_invalid(self) -> None:
+        sample = json.dumps({"valid": False, "vram_bw_gb_s": 0.0})
+        rec = parse_gpu_output(sample)
+        self.assertEqual(rec["benchmark"], "gpu")
+        self.assertFalse(rec["valid"])
 
 
 if __name__ == "__main__":

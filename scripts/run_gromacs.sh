@@ -4,6 +4,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LABEL="${1:-gmx-default}"
 GMX_EXTRA_ARGS="${2:--nb gpu -pme gpu -ntmpi 1 -ntomp 8 -pin on}"
+GMX_NSTEPS="${GMX_NSTEPS:-15000}"
 GMX_BIN="${GMX_BIN:-${HOME}/.local/gromacs-2024.4/bin/gmx}"
 GIT_SHA="$(git -C "${REPO_ROOT}" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 
@@ -22,8 +23,8 @@ mkdir -p "${BENCH_DIR}"
 
 if [[ ! -f "${TPR_FILE}" ]]; then
   # Generate a reproducible ~50k-atom SPC/E water box benchmark using built-in oplsaa.ff
-  "${GMX_BIN}" solvate -cs spc216.gro -box 8 8 8 -o "${BENCH_DIR}/conf.gro" >/dev/null 2>&1
-  NWATER="$(grep -c "OW" "${BENCH_DIR}/conf.gro")"
+  "${GMX_BIN}" solvate -cs spc216.gro -box 8 8 8 -o "${BENCH_DIR}/raw.gro" >/dev/null 2>&1
+  NWATER="$(grep -c "OW" "${BENCH_DIR}/raw.gro")"
 
   cat > "${BENCH_DIR}/topol.top" <<EOF
 #include "oplsaa.ff/forcefield.itp"
@@ -35,6 +36,27 @@ SPC/E Water Box Benchmark
 [ molecules ]
 SOL ${NWATER}
 EOF
+
+  # Quick steepest-descent energy minimization to relax box-seam contacts
+  cat > "${BENCH_DIR}/em.mdp" <<'EOF'
+integrator               = steep
+nsteps                   = 200
+emtol                    = 1000.0
+cutoff-scheme            = Verlet
+coulombtype              = PME
+rcoulomb                 = 1.0
+rvdw                     = 1.0
+EOF
+
+  "${GMX_BIN}" grompp \
+    -f "${BENCH_DIR}/em.mdp" \
+    -c "${BENCH_DIR}/raw.gro" \
+    -p "${BENCH_DIR}/topol.top" \
+    -o "${BENCH_DIR}/em.tpr" >/dev/null 2>&1
+  (
+    cd "${BENCH_DIR}"
+    "${GMX_BIN}" mdrun -s em.tpr -deffnm em -ntmpi 1 -ntomp 8 >/dev/null 2>&1
+  )
 
   cat > "${BENCH_DIR}/md.mdp" <<'EOF'
 integrator               = md
@@ -58,7 +80,7 @@ EOF
 
   "${GMX_BIN}" grompp \
     -f "${BENCH_DIR}/md.mdp" \
-    -c "${BENCH_DIR}/conf.gro" \
+    -c "${BENCH_DIR}/em.gro" \
     -p "${BENCH_DIR}/topol.top" \
     -o "${TPR_FILE}" >/dev/null 2>&1
 fi
@@ -70,7 +92,7 @@ mkdir -p "${RUN_DIR}"
 (
   cd "${RUN_DIR}"
   # shellcheck disable=SC2086
-  "${GMX_BIN}" mdrun -s "${TPR_FILE}" -deffnm md -noconfout -nsteps 5000 -resethway ${GMX_EXTRA_ARGS} 2>&1 | tee mdrun.out
+  "${GMX_BIN}" mdrun -s "${TPR_FILE}" -deffnm md -noconfout -nsteps "${GMX_NSTEPS}" -resethway ${GMX_EXTRA_ARGS} 2>&1 | tee mdrun.out
 )
 
 PYTHONPATH="${REPO_ROOT}" python3 -m src.hpl_hpcg.parser \

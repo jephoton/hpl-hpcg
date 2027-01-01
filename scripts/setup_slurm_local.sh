@@ -60,6 +60,10 @@ NodeName=${HOST_SHORT} CPUs=${CPUS} RealMemory=${REAL_MEM_MB} State=UNKNOWN
 PartitionName=local Nodes=${HOST_SHORT} Default=YES MaxTime=INFINITE State=UP
 EOF
 
+cat > /etc/slurm/cgroup.conf <<'EOF'
+CgroupPlugin=disabled
+EOF
+
 # Start munge, slurmctld, slurmd (works with or without systemd in WSL2)
 pkill -x slurmd 2>/dev/null || true
 pkill -x slurmctld 2>/dev/null || true
@@ -71,8 +75,13 @@ install -d -o slurm -g slurm -m 0755 /run/slurm
 
 su -s /bin/sh munge -c "/usr/sbin/munged --force"
 /usr/sbin/slurmctld
-/usr/sbin/slurmd
+/usr/sbin/slurmd || tail -n 20 /var/log/slurm/slurmd.log
 sleep 2
 
 scontrol update NodeName="${HOST_SHORT}" State=RESUME 2>/dev/null || true
 sinfo
+if ! pgrep -x slurmd >/dev/null; then
+  echo "=== slurmd did not stay up; last log lines ===" >&2
+  tail -n 20 /var/log/slurm/slurmd.log >&2
+  exit 1
+fi

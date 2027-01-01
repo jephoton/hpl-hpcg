@@ -2,30 +2,30 @@
 
 ## Goal and system boundary
 
-This repository is a local, single-node HPC benchmarking lab running inside Linux (WSL2 Ubuntu, 16c/32t x86_64 AVX2+FMA, 62 GiB RAM, 16 GiB NVIDIA GPU). It covers building benchmarks from source, running controlled experiments across CPU, GPU, and storage with explicit placement/power telemetry, checking verification, and recording provenance-tagged metrics in `results/runs.jsonl`.
+This repository is a local, single-node HPC benchmarking lab running inside Linux (WSL2 Ubuntu, 16c/32t x86_64 AVX2+FMA, 62 GiB RAM, 16 GiB NVIDIA GPU). It covers building benchmarks and scientific apps from source, running controlled experiments across CPU, GPU, and storage with explicit placement/power telemetry, checking verification, and recording provenance-tagged metrics in `results/runs.jsonl`.
 
-Out of scope for the local lab: physical multi-node cluster networking (InfiniBand / multi-node UCX fabric). Multi-node scaling is covered as a synthesis readthrough in M3 unless remote cluster access is added later.
+Out of scope for the local lab: physical multi-node cluster networking (InfiniBand / multi-node UCX fabric), covered as a synthesis readthrough in M3.
 
-## Implemented components (as of end of M1)
+## Implemented components (as of end of M2)
 
 ```mermaid
 flowchart LR
-    cfg["configs/HPL.dat & hpcg.dat\n(M0-2)"] --> cpu["scripts/run_hpl.sh & run_hpcg.sh\nMPI/OMP pinning + provenance\n(M0-2, M0-3)"]
-    build["scripts/build_hpl.sh & build_hpcg.sh\n(M0-2)"] --> cpu
-    gpu_src["src/gpu_bench/gpu_bench.cu\nCUDA/cuBLAS + VRAM Triad\n(M1-6)"] --> gpu["scripts/run_gpu_bench.sh\n100ms nvidia-smi power sampler\n(M1-6)"]
-    fio["scripts/run_fio.sh\next4 direct=1 4-pattern I/O\n(M1-7)"] --> raw["runs/ raw logs\n(gitignored)"]
-    cpu --> raw
-    gpu --> raw
-    raw --> parser["src/hpl_hpcg/parser.py\nHPL + HPCG + GPU + FIO\n(M0-2, M0-3, M1-6, M1-7)"]
-    parser -->|"VALID / PASSED"| log["results/runs.jsonl\n(M0-2..M1-7)"]
+    cpu["CPU: HPL & HPCG\nscripts/run_hpl.sh, run_hpcg.sh\n(M0-2, M0-3)"] --> raw["runs/ raw logs\n(gitignored)"]
+    gpu["GPU: CUDA/cuBLAS + DVFS\nsrc/gpu_bench/gpu_bench.cu\nscripts/run_gpu_bench.sh (M1-6)"] --> raw
+    fio["Storage: FIO 4-pattern ext4\nscripts/run_fio.sh (M1-7)"] --> raw
+    gmx["Sci App: GROMACS 2024.4 CUDA\nscripts/build_gromacs.sh, run_gromacs.sh\n(M2-10)"] --> raw
+    raw --> parser["src/hpl_hpcg/parser.py\nHPL + HPCG + GPU + FIO + GROMACS\n(M0-2..M2-10)"]
+    parser -->|"VALID / PASSED"| log["results/runs.jsonl\n(M0-2..M2-10)"]
     parser -->|"INVALID / FAILED"| fail["Non-zero exit\n(unlogged)"]
-    tests["tests/test_parser.py\n12 unit tests\n(M0-2..M1-7)"] -.-> parser
+    tests["tests/test_parser.py\n14 unit tests\n(M0-2..M2-10)"] -.-> parser
+    ai["AI Bridge: InferBench -> SCC\ndocs/m2-ai-scc-bridge.md (M2-11)"] -.-> log
 ```
 
 ## Verified commands
 
-- Unit tests: `python -m unittest discover -s tests -v` (12/12 passing on Windows & WSL2)
-- Build CPU HPL & HPCG (WSL2): `bash scripts/build_hpl.sh` and `bash scripts/build_hpcg.sh`
-- Build & run native GPU benchmark (WSL2): `bash scripts/build_gpu_bench.sh && bash scripts/run_gpu_bench.sh <label>`
-- Run 4-pattern FIO storage benchmark (WSL2): `bash scripts/run_fio.sh`
-- Analysis notes: [docs/m0-cpu-bottlenecks.md](m0-cpu-bottlenecks.md), [docs/m1-gpu-power-cap.md](m1-gpu-power-cap.md), [docs/m1-storage-fio.md](m1-storage-fio.md)
+- Unit tests: `python -m unittest discover -s tests -v` (14/14 passing)
+- CPU HPL & HPCG (WSL2): `bash scripts/build_hpl.sh`, `bash scripts/build_hpcg.sh`, `bash scripts/run_hpl.sh`, `bash scripts/run_hpcg.sh`
+- Native GPU benchmark (WSL2): `bash scripts/build_gpu_bench.sh && bash scripts/run_gpu_bench.sh <label>`
+- FIO storage benchmark (WSL2): `bash scripts/run_fio.sh`
+- GROMACS 2024.4 CUDA MD (WSL2): `bash scripts/build_gromacs.sh && bash scripts/run_gromacs.sh <label> "<flags>"`
+- Analysis notes: [docs/m0-cpu-bottlenecks.md](m0-cpu-bottlenecks.md) · [docs/m1-gpu-power-cap.md](m1-gpu-power-cap.md) · [docs/m1-storage-fio.md](m1-storage-fio.md) · [docs/m2-gromacs.md](m2-gromacs.md) · [docs/m2-ai-scc-bridge.md](m2-ai-scc-bridge.md)

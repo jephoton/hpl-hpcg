@@ -27,6 +27,9 @@ _HPCG_INT_FIELDS = {
     "nz": re.compile(r"Global Problem Dimensions::Global nz=(\d+)"),
 }
 
+_GMX_PERF_RE = re.compile(r"Performance:\s+([0-9.]+)\s+([0-9.]+)")
+_GMX_TIME_RE = re.compile(r"Time:\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)")
+
 
 def parse_hpl_output(text: str) -> dict[str, Any]:
     """Parse Netlib HPL stdout into a structured record."""
@@ -150,6 +153,22 @@ def parse_fio_output(text: str) -> dict[str, Any]:
     }
 
 
+def parse_gromacs_output(text: str) -> dict[str, Any]:
+    """Parse GROMACS mdrun log/stderr into a structured record."""
+    perf_match = _GMX_PERF_RE.search(text)
+    if not perf_match:
+        return {"benchmark": "gromacs", "valid": False}
+
+    time_match = _GMX_TIME_RE.search(text)
+    return {
+        "benchmark": "gromacs",
+        "valid": True,
+        "ns_per_day": float(perf_match.group(1)),
+        "hours_per_ns": float(perf_match.group(2)),
+        "wall_s": float(time_match.group(2)) if time_match else None,
+    }
+
+
 def append_verified_run(
     record: dict[str, Any],
     log_path: Path,
@@ -179,7 +198,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Verify HPL or HPCG output and log valid runs to JSONL."
     )
-    parser.add_argument("--benchmark", choices=("hpl", "hpcg", "gpu", "fio"), required=True)
+    parser.add_argument(
+        "--benchmark", choices=("hpl", "hpcg", "gpu", "fio", "gromacs"), required=True
+    )
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--log", type=Path, default=Path("results/runs.jsonl"))
     parser.add_argument("--label", default="baseline")
@@ -197,8 +218,10 @@ def main(argv: list[str] | None = None) -> int:
         record = parse_hpcg_output(raw_text)
     elif args.benchmark == "gpu":
         record = parse_gpu_output(raw_text)
-    else:
+    elif args.benchmark == "fio":
         record = parse_fio_output(raw_text)
+    else:
+        record = parse_gromacs_output(raw_text)
 
     extra: dict[str, Any] = {}
     if args.mpi_ranks is not None and record.get("mpi_ranks") is None:
@@ -229,6 +252,11 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"[VERIFIED] FIO {record.get('pattern')} {record.get('bw_mb_s')} MB/s "
             f"({record.get('iops')} IOPS, p95={record.get('lat_p95_ms')} ms) -> {args.log}"
+        )
+    elif args.benchmark == "gromacs":
+        print(
+            f"[VERIFIED] GROMACS {record.get('ns_per_day')} ns/day "
+            f"(wall={record.get('wall_s')} s) -> {args.log}"
         )
     else:
         print(

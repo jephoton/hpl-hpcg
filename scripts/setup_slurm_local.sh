@@ -31,9 +31,9 @@ SlurmctldHost=${HOST_SHORT}
 MpiDefault=none
 ProctrackType=proctrack/linuxproc
 ReturnToService=2
-SlurmctldPidFile=/run/slurmctld.pid
+SlurmctldPidFile=/run/slurm/slurmctld.pid
 SlurmctldPort=6817
-SlurmdPidFile=/run/slurmd.pid
+SlurmdPidFile=/run/slurm/slurmd.pid
 SlurmdPort=6818
 SlurmdSpoolDir=/var/spool/slurmd
 SlurmUser=slurm
@@ -64,6 +64,10 @@ EOF
 pkill -x slurmd 2>/dev/null || true
 pkill -x slurmctld 2>/dev/null || true
 pkill -x munged 2>/dev/null || true
+sleep 1
+
+install -d -o munge -g munge -m 0755 /run/munge
+install -d -o slurm -g slurm -m 0755 /run/slurm
 
 su -s /bin/sh munge -c "/usr/sbin/munged --force"
 /usr/sbin/slurmctld

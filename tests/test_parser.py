@@ -8,6 +8,7 @@ from src.hpl_hpcg.parser import (
     main as parser_main,
     parse_fio_output,
     parse_gpu_output,
+    parse_gromacs_output,
     parse_hpcg_output,
     parse_hpl_output,
 )
@@ -236,6 +237,26 @@ class TestBenchmarkParser(unittest.TestCase):
         sample = json.dumps({"jobs": [{"jobname": "bad", "error": 1}]})
         rec = parse_fio_output(sample)
         self.assertEqual(rec["benchmark"], "fio")
+        self.assertFalse(rec["valid"])
+
+    def test_parse_gromacs_valid(self) -> None:
+        sample = """
+               Core t (s)   Wall t (s)        (%)
+       Time:      120.450        7.528     1600.0
+                 (ns/day)    (hour/ns)
+Performance:      229.540        0.105
+Finished mdrun on rank 0
+"""
+        rec = parse_gromacs_output(sample)
+        self.assertEqual(rec["benchmark"], "gromacs")
+        self.assertTrue(rec["valid"])
+        self.assertAlmostEqual(rec["ns_per_day"], 229.540, places=3)
+        self.assertAlmostEqual(rec["hours_per_ns"], 0.105, places=3)
+        self.assertAlmostEqual(rec["wall_s"], 7.528, places=3)
+
+    def test_parse_gromacs_invalid(self) -> None:
+        rec = parse_gromacs_output("Fatal error: segmentation fault before finish")
+        self.assertEqual(rec["benchmark"], "gromacs")
         self.assertFalse(rec["valid"])
 
 

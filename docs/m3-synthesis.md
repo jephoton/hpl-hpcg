@@ -31,4 +31,6 @@ The single-node physics you measured stays true on every server, and four multi-
 
 ## 3. Personal reflection & next-step decision
 
-_(Pending user reflection after reviewing the interactive visualizer: which pillars were most interesting, which felt dry, and whether to go deeper or try out for NTU HPC-AI.)_
+- **Overall interest:** ~`7.5/10` for competitive HPC-AI (compared to `9/10` for self-directed personal software/AI projects).
+- **Understanding after the ~7-hour breadth-first tour:** The big-picture hardware pipeline (storage → RAM → CPU → PCIe → VRAM → GPU) and relative comparisons make sense, while ~50% of the lower-level tuning details are still settling and would become intuitive through longer hands-on practice.
+- **Next-step decision:** Open to giving NTU HPC-AI a shot (e.g. attending recruitment/training or contributing on the AI/LLM inference or GPU benchmarking track) rather than ruling it out due to the team's competitive track record. No immediate deeper multi-node cloud spend planned; keep this repo as a reproducible reference lab.
